@@ -49,6 +49,7 @@ import TableChart, { sanitizeHeaderId } from '../src/TableChart';
 import { GenericDataType } from '@apache-superset/core/common';
 import transformProps from '../src/transformProps';
 import testData from './testData';
+import { getCellLink } from '../src/utils/formatValue';
 import { ProviderWrapper } from './testHelpers';
 import { TableChartFormData } from '../src/types';
 
@@ -4303,4 +4304,37 @@ test('does not push a column sort to the server own state when server pagination
     Object.prototype.hasOwnProperty.call(mask?.ownState ?? {}, 'sortBy'),
   );
   expect(pushedSort).toBe(false);
+});
+
+test('a column with a link URL renders links while the data stays plain', () => {
+  const props = transformProps({
+    ...testData.raw,
+    rawFormData: {
+      ...testData.raw.rawFormData,
+      column_config: {
+        num: { urlTemplate: 'https://example.com/patients/{value}' },
+      },
+    },
+  });
+  render(
+    <ProviderWrapper>
+      <TableChart {...props} sticky={false} />
+    </ProviderWrapper>,
+  );
+  const link = screen.getAllByRole('link')[0];
+  expect(link).toHaveAttribute(
+    'href',
+    `https://example.com/patients/${props.data[0].num}`,
+  );
+  expect(link).toHaveAttribute('target', '_blank');
+});
+
+test('getCellLink only builds http(s) links for non-empty values', () => {
+  expect(getCellLink('https://a.test/p/{value}', 'a b')).toBe(
+    'https://a.test/p/a%20b',
+  );
+  // eslint-disable-next-line no-script-url
+  expect(getCellLink('javascript:alert({value})', 1)).toBeUndefined();
+  expect(getCellLink('https://a.test/{value}', null)).toBeUndefined();
+  expect(getCellLink(undefined, 1)).toBeUndefined();
 });

@@ -796,6 +796,7 @@ export type TableColumnConfig = {
   visible?: boolean;
   customColumnName?: string;
   displayTypeIcon?: boolean;
+  urlTemplate?: string;
 };
 
 export interface DataColumnMeta {
