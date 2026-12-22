@@ -417,6 +417,8 @@ export default function TableChart<D extends DataRecord = DataRecord>(
     totals,
     isRawRecords,
     rowCount = 0,
+    totalRecords = rowCount,
+    showTotalRecords = false,
     columns: columnsMeta,
     alignPositiveNegative: defaultAlignPN = false,
     colorPositiveNegative: defaultColorPN = false,
@@ -1822,6 +1824,7 @@ export default function TableChart<D extends DataRecord = DataRecord>(
         columns={columns}
         data={data}
         rowCount={rowCount}
+        totalRecords={showTotalRecords ? totalRecords : undefined}
         tableClassName="table table-striped table-condensed"
         pageSize={pageSize}
         serverPaginationData={serverPaginationData}

@@ -8801,7 +8801,9 @@ class ExploreMixin:  # pylint: disable=too-many-public-methods
         # A GROUPING SETS query computes a bounded set of rollup levels; applying
         # a row LIMIT is both unnecessary and unparseable by some SQL parsers
         # (LIMIT after a GROUPING SETS GROUP BY), so skip it for that path.
-        if row_limit and not use_grouping_sets:
+        # A row count leaves the limit out and applies it to the result below, so it
+        # can return the true total next to the limited one.
+        if row_limit and not use_grouping_sets and not is_rowcount:
             qry = qry.limit(row_limit)
         if row_offset and self.database.db_engine_spec.supports_offset:
             qry = qry.offset(row_offset)
@@ -9008,10 +9010,20 @@ class ExploreMixin:  # pylint: disable=too-many-public-methods
                 raise QueryObjectValidationError(
                     _("Database does not support subqueries")
                 )
-            label = "rowcount"
-            col = self.make_sqla_column_compatible(literal_column("COUNT(*)"), label)
-            qry = sa.select(col).select_from(qry.alias("rowcount_qry"))
-            labels_expected = [label]
+            total = literal_column("COUNT(*)")
+            limited = (
+                sa.case(
+                    (total > literal_column(str(int(row_limit))), int(row_limit)),
+                    else_=total,
+                )
+                if row_limit
+                else total
+            )
+            labels_expected = ["rowcount", "total_rowcount"]
+            qry = sa.select(
+                self.make_sqla_column_compatible(limited, labels_expected[0]),
+                self.make_sqla_column_compatible(total, labels_expected[1]),
+            ).select_from(qry.order_by(None).alias("rowcount_qry"))
         elif is_window_totals:
             # The denominators of "Row limit" percentages on a paged chart: each
             # metric summed over the same ordered, limited rows the pages are
