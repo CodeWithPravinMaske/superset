@@ -774,6 +774,7 @@ SQLA_QUERY_KEYS = {
     "inner_to_dttm",
     "is_rowcount",
     "is_timeseries",
+    "is_total_rowcount",
     "is_window_totals",
     "metrics",
     "orderby",
@@ -7431,6 +7432,7 @@ class ExploreMixin:  # pylint: disable=too-many-public-methods
         inner_to_dttm: Optional[datetime] = None,
         is_rowcount: bool = False,
         is_timeseries: bool = True,
+        is_total_rowcount: bool = False,
         is_window_totals: bool = False,
         metrics: Optional[list[Metric]] = None,
         orderby: Optional[list[OrderBy]] = None,
@@ -8801,11 +8803,16 @@ class ExploreMixin:  # pylint: disable=too-many-public-methods
         # A GROUPING SETS query computes a bounded set of rollup levels; applying
         # a row LIMIT is both unnecessary and unparseable by some SQL parsers
         # (LIMIT after a GROUPING SETS GROUP BY), so skip it for that path.
-        # A row count leaves the limit out and applies it to the result below, so it
-        # can return the true total next to the limited one.
-        if row_limit and not use_grouping_sets and not is_rowcount:
+        # A row count that also reports the true total has to count past the limit
+        # and offset; the limit is applied to the count itself below instead.
+        count_all_rows = is_rowcount and is_total_rowcount
+        if row_limit and not use_grouping_sets and not count_all_rows:
             qry = qry.limit(row_limit)
-        if row_offset and self.database.db_engine_spec.supports_offset:
+        if (
+            row_offset
+            and self.database.db_engine_spec.supports_offset
+            and not count_all_rows
+        ):
             qry = qry.offset(row_offset)
 
         if series_limit and groupby_series_columns:
@@ -9011,19 +9018,23 @@ class ExploreMixin:  # pylint: disable=too-many-public-methods
                     _("Database does not support subqueries")
                 )
             total = literal_column("COUNT(*)")
-            limited = (
-                sa.case(
-                    (total > literal_column(str(int(row_limit))), int(row_limit)),
-                    else_=total,
-                )
-                if row_limit
-                else total
-            )
-            labels_expected = ["rowcount", "total_rowcount"]
-            qry = sa.select(
-                self.make_sqla_column_compatible(limited, labels_expected[0]),
-                self.make_sqla_column_compatible(total, labels_expected[1]),
-            ).select_from(qry.order_by(None).alias("rowcount_qry"))
+            if count_all_rows:
+                # SQL Server's COUNT(*) is a 32-bit INT, so a total above
+                # 2**31 - 1 raises an overflow error there.
+                limited = total
+                if row_limit and not use_grouping_sets:
+                    cap = literal_column(str(int(row_limit)))
+                    limited = sa.case((total > cap, cap), else_=total)
+                labels_expected = ["rowcount", "total_rowcount"]
+                qry = sa.select(
+                    self.make_sqla_column_compatible(limited, labels_expected[0]),
+                    self.make_sqla_column_compatible(total, labels_expected[1]),
+                ).select_from(qry.order_by(None).alias("rowcount_qry"))
+            else:
+                labels_expected = ["rowcount"]
+                qry = sa.select(
+                    self.make_sqla_column_compatible(total, labels_expected[0])
+                ).select_from(qry.alias("rowcount_qry"))
         elif is_window_totals:
             # The denominators of "Row limit" percentages on a paged chart: each
             # metric summed over the same ordered, limited rows the pages are

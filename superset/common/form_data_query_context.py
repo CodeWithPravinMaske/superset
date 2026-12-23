@@ -1670,6 +1670,8 @@ def _table_queries(  # noqa: C901
                 "is_rowcount": True,
             }
         )
+        if form_data.get("show_total_records"):
+            rowcount["is_total_rowcount"] = True
         queries.insert(1, rowcount)
     return queries
 

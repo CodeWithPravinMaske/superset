@@ -17579,6 +17579,14 @@ msgstr ""
 msgid "Total label"
 msgstr ""
 
+#, python-format
+msgid "Total rows: %s · Columns: %s"
+msgstr ""
+
+#, python-format
+msgid "Total rows: %s · Columns: %s (row limit: %s)"
+msgstr ""
+
 msgid "Total value"
 msgstr ""
 
