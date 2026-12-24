@@ -271,6 +271,11 @@ const Chart = (props: ChartProps) => {
       (state.dashboardInfo.common.conf.TABLE_PDF_EXPORT_MAX_ROWS as number) ||
       10000,
   );
+  const pdfMaxPages: number = useSelector(
+    (state: RootState) =>
+      (state.dashboardInfo.common.conf.TABLE_PDF_EXPORT_MAX_PAGES as number) ||
+      500,
+  );
   const datasource: Datasource = useSelector(
     (state: RootState) =>
       (chart?.form_data?.datasource &&
@@ -663,7 +668,15 @@ const Chart = (props: ChartProps) => {
         ),
         footerRows,
       };
-      const { doc, shownColumns } = buildTablePdf(table, Infinity);
+      // a paginated table's second query is the count of all its rows
+      const totalRows: number =
+        (queriesResponse?.[1] as JsonObject)?.data?.[0]?.rowcount ??
+        result.data.length;
+      const { doc, shownRows, shownColumns } = buildTablePdf(
+        table,
+        pdfMaxPages,
+        totalRows,
+      );
       doc.save(`${kebabCase(title)}-${new Date().toISOString()}.pdf`);
       const columnWarning = truncationWarning(
         null,
@@ -674,12 +687,16 @@ const Chart = (props: ChartProps) => {
       if (columnWarning) {
         boundActionCreators.addDangerToast(columnWarning);
       }
-      if (result.data.length >= pdfRowLimit) {
-        boundActionCreators.addDangerToast(
+      if (totalRows > shownRows) {
+        boundActionCreators.addWarningToast(
           t(
-            'The PDF has the first %s rows only. Narrow the filters, or use CSV export for more.',
+            'PDF limit reached: it has the first %s of %s rows (limit: %s rows or %s pages). Narrow the filters, or use CSV export for more.',
+            shownRows.toLocaleString(),
+            totalRows.toLocaleString(),
             pdfRowLimit.toLocaleString(),
+            pdfMaxPages.toLocaleString(),
           ),
+          { duration: 15000 },
         );
       }
     },
@@ -691,6 +708,9 @@ const Chart = (props: ChartProps) => {
       boundActionCreators.addDangerToast,
       showPDFProgress,
       pdfRowLimit,
+      pdfMaxPages,
+      queriesResponse,
+      boundActionCreators.addWarningToast,
     ],
   );
 

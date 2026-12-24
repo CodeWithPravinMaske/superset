@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+import { t } from '@apache-superset/core/translation';
 import { jsPDF } from 'jspdf';
 
 export interface PdfTable {
@@ -94,6 +95,8 @@ export const canDrawInPdf = ({ headers, rows, footerRows = [] }: PdfTable) =>
 export default function buildTablePdf(
   { title, headers, rows, footerRows = [] }: PdfTable,
   maxPages = PDF_MAX_PAGES,
+  // rows the query has: when fewer are drawn, every page says so
+  totalRows = 0,
 ): TablePdf {
   const doc = new jsPDF({
     orientation: headers.length > WIDE_TABLE_COLUMNS ? 'landscape' : 'portrait',
@@ -279,11 +282,22 @@ export default function buildTablePdf(
   }
 
   const pages = doc.getNumberOfPages();
+  const limitNote =
+    totalRows > shownRows
+      ? t(
+          'Limit reached: first %s of %s rows',
+          shownRows.toLocaleString(),
+          totalRows.toLocaleString(),
+        )
+      : '';
   for (let page = 1; page <= pages; page += 1) {
     doc.setPage(page);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7);
     doc.setTextColor(PDF_PRINT_GRAYS.muted);
+    if (limitNote) {
+      doc.text(limitNote, MARGIN, pageHeight - MARGIN, { baseline: 'bottom' });
+    }
     doc.text(
       `Page ${page} of ${pages}`,
       pageWidth - MARGIN,

@@ -65,3 +65,11 @@ test("draws every row when the page limit is lifted", () => {
   expect(buildTablePdf(table).doc.getNumberOfPages()).toBe(PDF_MAX_PAGES);
   expect(buildTablePdf(table, Infinity).shownRows).toBe(1000);
 });
+
+test('says on the page when the limit cut the rows', () => {
+  const rows = Array.from({ length: 100 }, (_, i) => [`${i}`]);
+  const table = { title: 'T', headers: ['n'], rows };
+  const { doc, shownRows } = buildTablePdf(table, 1, 100);
+  expect(shownRows).toBeLessThan(100);
+  expect(doc.output()).toContain(`Limit reached: first ${shownRows} of 100 rows`);
+});
