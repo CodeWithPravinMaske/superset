@@ -640,8 +640,7 @@ const Chart = (props: ChartProps) => {
     [boundActionCreators.addInfoToast, boundActionCreators.removeToast],
   );
 
-  const pdfRowLimit =
-    Number((formData as JsonObject).row_limit) || pdfMaxRows;
+  const pdfRowLimit = Number((formData as JsonObject).row_limit) || pdfMaxRows;
 
   const saveTablePDF = useCallback(
     async (blob: Blob) => {
@@ -649,25 +648,19 @@ const Chart = (props: ChartProps) => {
       const [result] = (JSON.parse(await blob.text()) as JsonObject)
         .result as TableQueryResult[];
       showPDFProgress(
-        t(
-          'Creating the PDF of %s rows…',
-          result.data.length.toLocaleString(),
-        ),
+        t('Creating the PDF of %s rows…', result.data.length.toLocaleString()),
       );
       // let the message paint before the PDF work takes over the page
       await new Promise(resolve => setTimeout(resolve, 50));
       // the totals row is already formatted on screen
-      const onScreen = document.querySelector(`.dashboard-chart-id-${props.id}`);
+      const onScreen = document.querySelector(
+        `.dashboard-chart-id-${props.id}`,
+      );
       const footerRows = onScreen
         ? extractPdfTable(onScreen as HTMLElement, title)?.table.footerRows
         : undefined;
       const table = {
-        ...tablePdfFromData(
-          title,
-          result,
-          formData as JsonObject,
-          datasource,
-        ),
+        ...tablePdfFromData(title, result, formData as JsonObject, datasource),
         footerRows,
       };
       // a paginated table's second query is the count of all its rows
