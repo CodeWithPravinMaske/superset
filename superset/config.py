@@ -1801,6 +1801,7 @@ CSV_STREAMING_ROW_THRESHOLD = 100000
 # when it is lower.
 TABLE_PDF_EXPORT_MAX_ROWS = 10000
 TABLE_PDF_EXPORT_MAX_PAGES = 500
+TABLE_PDF_EXPORT_MAX_MB = 25
 
 # Excel Options: key/value pairs that will be passed as argument to DataFrame.to_excel
 # method.

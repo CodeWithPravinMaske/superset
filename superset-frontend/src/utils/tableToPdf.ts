@@ -307,3 +307,20 @@ export default function buildTablePdf(
   }
   return { doc, shownRows, shownColumns };
 }
+
+/** buildTablePdf, cut to fewer pages when the file would be over maxBytes. */
+export function buildTablePdfWithin(
+  table: Parameters<typeof buildTablePdf>[0],
+  maxPages: number,
+  totalRows: number,
+  maxBytes: number,
+) {
+  const built = buildTablePdf(table, maxPages, totalRows);
+  const { byteLength } = built.doc.output('arraybuffer');
+  if (byteLength <= maxBytes) return built;
+  // pages are about the same size, so one rebuild lands near the limit
+  const pages = Math.floor(
+    (built.doc.getNumberOfPages() * maxBytes) / byteLength,
+  );
+  return buildTablePdf(table, Math.max(1, pages), totalRows);
+}

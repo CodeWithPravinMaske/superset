@@ -18,7 +18,7 @@
  */
 import { GenericDataType } from "@apache-superset/core/common";
 import tablePdfFromData from "./tablePdfFromData";
-import buildTablePdf, { PDF_MAX_PAGES } from "./tableToPdf";
+import buildTablePdf, { PDF_MAX_PAGES, buildTablePdfWithin } from "./tableToPdf";
 
 test("formats, hides, strips links and replaces undrawable characters", () => {
   const table = tablePdfFromData(
@@ -72,4 +72,15 @@ test('says on the page when the limit cut the rows', () => {
   const { doc, shownRows } = buildTablePdf(table, 1, 100);
   expect(shownRows).toBeLessThan(100);
   expect(doc.output()).toContain(`Limit reached: first ${shownRows} of 100 rows`);
+});
+
+test('cuts pages to stay within the size limit', () => {
+  const rows = Array.from({ length: 2000 }, (_, i) => [`${i}`]);
+  const table = { title: 'T', headers: ['n'], rows };
+  const size = (doc: ReturnType<typeof buildTablePdf>['doc']) =>
+    doc.output('arraybuffer').byteLength;
+  const full = buildTablePdf(table, 500, 2000);
+  const cut = buildTablePdfWithin(table, 500, 2000, size(full.doc) / 2);
+  expect(cut.shownRows).toBeLessThan(full.shownRows);
+  expect(size(cut.doc)).toBeLessThan(size(full.doc) * 0.6);
 });

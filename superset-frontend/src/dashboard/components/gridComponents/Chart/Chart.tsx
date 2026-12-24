@@ -57,7 +57,7 @@ import { enforceSharedLabelsColorsArray } from 'src/utils/colorScheme';
 import exportPivotExcel from 'src/utils/downloadAsPivotExcel';
 import extractPdfTable from 'src/utils/extractPdfTable';
 import { truncationWarning } from 'src/utils/preparePdfCapture';
-import buildTablePdf from 'src/utils/tableToPdf';
+import { buildTablePdfWithin } from 'src/utils/tableToPdf';
 import tablePdfFromData, {
   type TableQueryResult,
 } from 'src/utils/tablePdfFromData';
@@ -275,6 +275,10 @@ const Chart = (props: ChartProps) => {
     (state: RootState) =>
       (state.dashboardInfo.common.conf.TABLE_PDF_EXPORT_MAX_PAGES as number) ||
       500,
+  );
+  const pdfMaxMb: number = useSelector(
+    (state: RootState) =>
+      (state.dashboardInfo.common.conf.TABLE_PDF_EXPORT_MAX_MB as number) || 25,
   );
   const datasource: Datasource = useSelector(
     (state: RootState) =>
@@ -672,10 +676,11 @@ const Chart = (props: ChartProps) => {
       const totalRows: number =
         (queriesResponse?.[1] as JsonObject)?.data?.[0]?.rowcount ??
         result.data.length;
-      const { doc, shownRows, shownColumns } = buildTablePdf(
+      const { doc, shownRows, shownColumns } = buildTablePdfWithin(
         table,
         pdfMaxPages,
         totalRows,
+        pdfMaxMb * 1024 * 1024,
       );
       doc.save(`${kebabCase(title)}-${new Date().toISOString()}.pdf`);
       const columnWarning = truncationWarning(
@@ -690,11 +695,12 @@ const Chart = (props: ChartProps) => {
       if (totalRows > shownRows) {
         boundActionCreators.addWarningToast(
           t(
-            'PDF limit reached: it has the first %s of %s rows (limit: %s rows or %s pages). Narrow the filters, or use CSV export for more.',
+            'PDF limit reached: it has the first %s of %s rows (limit: %s rows, %s pages or %s MB). Narrow the filters, or use CSV export for more.',
             shownRows.toLocaleString(),
             totalRows.toLocaleString(),
             pdfRowLimit.toLocaleString(),
             pdfMaxPages.toLocaleString(),
+            pdfMaxMb.toLocaleString(),
           ),
           { duration: 15000 },
         );
@@ -709,6 +715,7 @@ const Chart = (props: ChartProps) => {
       showPDFProgress,
       pdfRowLimit,
       pdfMaxPages,
+      pdfMaxMb,
       queriesResponse,
       boundActionCreators.addWarningToast,
     ],
