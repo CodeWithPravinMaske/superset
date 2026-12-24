@@ -56,6 +56,7 @@ import { DEFAULT_CSV_STREAMING_ROW_THRESHOLD } from 'src/constants';
 import { enforceSharedLabelsColorsArray } from 'src/utils/colorScheme';
 import exportPivotExcel from 'src/utils/downloadAsPivotExcel';
 import extractPdfTable from 'src/utils/extractPdfTable';
+import { truncationWarning } from 'src/utils/preparePdfCapture';
 import buildTablePdf from 'src/utils/tableToPdf';
 import tablePdfFromData, {
   type TableQueryResult,
@@ -617,19 +618,26 @@ const Chart = (props: ChartProps) => {
       const footerRows = onScreen
         ? extractPdfTable(onScreen as HTMLElement, title)?.table.footerRows
         : undefined;
-      const { doc } = buildTablePdf(
-        {
-          ...tablePdfFromData(
-            title,
-            result,
-            formData as JsonObject,
-            datasource?.verbose_map,
-          ),
-          footerRows,
-        },
-        Infinity,
-      );
+      const table = {
+        ...tablePdfFromData(
+          title,
+          result,
+          formData as JsonObject,
+          datasource?.verbose_map,
+        ),
+        footerRows,
+      };
+      const { doc, shownColumns } = buildTablePdf(table, Infinity);
       doc.save(`${kebabCase(title)}-${new Date().toISOString()}.pdf`);
+      const columnWarning = truncationWarning(
+        null,
+        shownColumns < table.headers.length
+          ? [shownColumns, table.headers.length]
+          : null,
+      );
+      if (columnWarning) {
+        boundActionCreators.addDangerToast(columnWarning);
+      }
       if (result.data.length >= Number((formData as JsonObject).row_limit)) {
         boundActionCreators.addDangerToast(
           t(
