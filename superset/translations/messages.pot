@@ -20654,3 +20654,18 @@ msgstr[1] ""
 
 msgid "№"
 msgstr ""
+
+msgid "Creating the PDF of %s rows…"
+msgstr ""
+
+msgid "Fetching %s rows for the PDF…"
+msgstr ""
+
+msgid "Fetching rows for the PDF…"
+msgstr ""
+
+msgid "Limit reached: first %s of %s rows"
+msgstr ""
+
+msgid "PDF limit reached: it has the first %s of %s rows (limit: %s rows, %s pages or %s MB, whichever holds most). Narrow the filters, or use CSV export for more."
+msgstr ""
