@@ -266,6 +266,11 @@ const Chart = (props: ChartProps) => {
       (state.dashboardInfo.common.conf.CSV_STREAMING_ROW_THRESHOLD as number) ||
       DEFAULT_CSV_STREAMING_ROW_THRESHOLD,
   );
+  const pdfMaxRows: number = useSelector(
+    (state: RootState) =>
+      (state.dashboardInfo.common.conf.TABLE_PDF_EXPORT_MAX_ROWS as number) ||
+      10000,
+  );
   const datasource: Datasource = useSelector(
     (state: RootState) =>
       (chart?.form_data?.datasource &&
@@ -626,6 +631,11 @@ const Chart = (props: ChartProps) => {
     [boundActionCreators.addInfoToast, boundActionCreators.removeToast],
   );
 
+  const pdfRowLimit = Math.min(
+    Number((formData as JsonObject).row_limit) || pdfMaxRows,
+    pdfMaxRows,
+  );
+
   const saveTablePDF = useCallback(
     async (blob: Blob) => {
       const title = sliceSliceName || 'table';
@@ -664,10 +674,11 @@ const Chart = (props: ChartProps) => {
       if (columnWarning) {
         boundActionCreators.addDangerToast(columnWarning);
       }
-      if (result.data.length >= Number((formData as JsonObject).row_limit)) {
+      if (result.data.length >= pdfRowLimit) {
         boundActionCreators.addDangerToast(
           t(
-            'The PDF stops at the row limit of the chart. Narrow the date range for the rest.',
+            'The PDF has the first %s rows only. Narrow the filters, or use CSV export for more.',
+            pdfRowLimit.toLocaleString(),
           ),
         );
       }
@@ -679,6 +690,7 @@ const Chart = (props: ChartProps) => {
       datasource,
       boundActionCreators.addDangerToast,
       showPDFProgress,
+      pdfRowLimit,
     ],
   );
 
@@ -693,9 +705,12 @@ const Chart = (props: ChartProps) => {
         is_cached: isCached,
       });
 
-      const exportFormData = isFullCSV
+      let exportFormData = isFullCSV
         ? { ...formData, row_limit: maxRows }
         : formData;
+      if (format === 'pdf') {
+        exportFormData = { ...formData, row_limit: pdfRowLimit };
+      }
       const resultType = isPivot ? 'post_processed' : 'full';
 
       let actualRowCount: number | undefined;
@@ -821,6 +836,7 @@ const Chart = (props: ChartProps) => {
       resetExport,
       streamingThreshold,
       saveTablePDF,
+      pdfRowLimit,
     ],
   );
 
@@ -840,12 +856,11 @@ const Chart = (props: ChartProps) => {
     if (pdfProgressId.current) return; // already exporting
     // a paginated table's second query is the count of all its rows
     const total = (queriesResponse?.[1] as JsonObject)?.data?.[0]?.rowcount;
-    const limit = Number((formData as JsonObject).row_limit) || total;
     showPDFProgress(
       total
         ? t(
             'Step 1 of 2: fetching %s rows for the PDF…',
-            Math.min(total, limit).toLocaleString(),
+            Math.min(total, pdfRowLimit).toLocaleString(),
           )
         : t('Step 1 of 2: fetching rows for the PDF…'),
     );
@@ -854,7 +869,7 @@ const Chart = (props: ChartProps) => {
     } finally {
       showPDFProgress();
     }
-  }, [exportTable, showPDFProgress, queriesResponse, formData]);
+  }, [exportTable, showPDFProgress, queriesResponse, pdfRowLimit]);
 
   const exportXLSX = useCallback(() => {
     exportTable('xlsx', false);

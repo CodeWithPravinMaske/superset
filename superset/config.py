@@ -1796,6 +1796,10 @@ CSV_EXPORT = {"encoding": "utf-8-sig"}
 # large datasets efficiently.
 CSV_STREAMING_ROW_THRESHOLD = 100000
 
+# Most rows "Export as PDF" puts in the PDF of a server-paginated table chart. The
+# chart's own row limit still applies when it is lower.
+TABLE_PDF_EXPORT_MAX_ROWS = 10000
+
 # Excel Options: key/value pairs that will be passed as argument to DataFrame.to_excel
 # method.
 # note: index option should not be overridden
