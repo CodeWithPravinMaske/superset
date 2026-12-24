@@ -1457,6 +1457,11 @@ export default function TableChart<D extends DataRecord = DataRecord>(
               href={href}
               target="_blank"
               rel="noopener noreferrer"
+              // sit above the cell bar, which would otherwise take the click
+              style={{
+                position: 'relative',
+                color: resolvedTextColor ? 'inherit' : undefined,
+              }}
               // opening the link must not also apply a cross-filter
               onClick={e => e.stopPropagation()}
             >

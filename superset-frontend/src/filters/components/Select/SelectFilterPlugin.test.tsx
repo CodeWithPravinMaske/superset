@@ -3076,3 +3076,47 @@ test('recovers and selects first value when data transitions from empty to popul
     }),
   );
 });
+
+test.each([
+  ['has no options', [], {}, true],
+  ['has only NULL and blank options', [null, '  '], {}, true],
+  ['has a real option', [null, 'boy'], {}, false],
+  ['is required', [null], { formData: { enableEmptyFilter: true } }, false],
+  ['has a selection', [null], { filterState: { value: [null] } }, false],
+  ['is refreshing', [], { isRefreshing: true }, false],
+  [
+    'uses text matching',
+    [],
+    { formData: { operatorType: SelectFilterOperatorType.Contains } },
+    false,
+  ],
+])('marks a filter that %s', (_, values, overrides: any, marked) => {
+  const props = {
+    ...selectMultipleProps,
+    filterState: { value: undefined },
+    ...overrides,
+    formData: {
+      ...selectMultipleProps.formData,
+      enableEmptyFilter: false,
+      defaultValue: undefined,
+      ...overrides.formData,
+    },
+    queriesData: [
+      {
+        ...selectMultipleProps.queriesData[0],
+        data: values.map(gender => ({ gender })),
+      },
+    ],
+  };
+  const { container } = render(
+    // @ts-expect-error
+    <SelectFilterPlugin
+      {...(transformProps(props as any) as any)}
+      setDataMask={jest.fn()}
+      isRefreshing={!!overrides.isRefreshing}
+      showOverflow={false}
+    />,
+    { useRedux: true },
+  );
+  expect(!!container.querySelector('[data-filter-empty="true"]')).toBe(marked);
+});
