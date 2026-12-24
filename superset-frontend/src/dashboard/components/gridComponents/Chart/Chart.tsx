@@ -33,7 +33,7 @@ import type { ChartCustomization, JsonObject } from '@superset-ui/core';
 import { DatasourceType, VizType } from '@superset-ui/core';
 import { styled } from '@apache-superset/core/theme';
 import { t } from '@apache-superset/core/translation';
-import { debounce } from 'lodash-es';
+import { debounce, kebabCase } from 'lodash-es';
 import { bindActionCreators } from 'redux';
 import { shallowEqual, useDispatch, useSelector } from 'react-redux';
 import { selectChartDatasources } from 'src/dashboard/util/charts/getIgnoredDashboardFilterIds';
@@ -55,6 +55,11 @@ import {
 import { DEFAULT_CSV_STREAMING_ROW_THRESHOLD } from 'src/constants';
 import { enforceSharedLabelsColorsArray } from 'src/utils/colorScheme';
 import exportPivotExcel from 'src/utils/downloadAsPivotExcel';
+import extractPdfTable from 'src/utils/extractPdfTable';
+import buildTablePdf from 'src/utils/tableToPdf';
+import tablePdfFromData, {
+  type TableQueryResult,
+} from 'src/utils/tablePdfFromData';
 import type { RootState, Datasource, Slice } from 'src/dashboard/types';
 import { withChartDisplayLabels } from 'src/dashboard/util/withChartDisplayLabels';
 import { selectHasCrossFilterTargets } from 'src/dashboard/util/crossFilters';
@@ -602,6 +607,46 @@ const Chart = (props: ChartProps) => {
     [dataMaskOwnState, chartState, formData, sliceVizType],
   );
 
+  const saveTablePDF = useCallback(
+    async (blob: Blob) => {
+      const title = sliceSliceName || 'table';
+      const [result] = (JSON.parse(await blob.text()) as JsonObject)
+        .result as TableQueryResult[];
+      // the totals row is already formatted on screen
+      const onScreen = document.querySelector(`.dashboard-chart-id-${props.id}`);
+      const footerRows = onScreen
+        ? extractPdfTable(onScreen as HTMLElement, title)?.table.footerRows
+        : undefined;
+      const { doc } = buildTablePdf(
+        {
+          ...tablePdfFromData(
+            title,
+            result,
+            formData as JsonObject,
+            datasource?.verbose_map,
+          ),
+          footerRows,
+        },
+        Infinity,
+      );
+      doc.save(`${kebabCase(title)}-${new Date().toISOString()}.pdf`);
+      if (result.data.length >= Number((formData as JsonObject).row_limit)) {
+        boundActionCreators.addDangerToast(
+          t(
+            'The PDF stops at the row limit of the chart. Narrow the date range for the rest.',
+          ),
+        );
+      }
+    },
+    [
+      sliceSliceName,
+      props.id,
+      formData,
+      datasource,
+      boundActionCreators.addDangerToast,
+    ],
+  );
+
   const exportTable = useCallback(
     async (format: string, isFullCSV: boolean, isPivot = false) => {
       const logAction =
@@ -681,12 +726,15 @@ const Chart = (props: ChartProps) => {
         : baseOwnState;
 
       try {
+        const isTablePDF = format === 'pdf';
         await exportChart({
           formData:
             exportFormData as unknown as import('@superset-ui/core').QueryFormData,
-          resultType,
-          resultFormat: format,
+          // 'results' + json makes the table query all rows, not one page
+          resultType: isTablePDF ? 'results' : resultType,
+          resultFormat: isTablePDF ? 'json' : format,
           ownState: exportOwnState,
+          onResponseBlob: isTablePDF ? saveTablePDF : undefined,
           onStartStreamingExport: shouldUseStreaming
             ? (exportParams: JsonObject) => {
                 setIsStreamingModalVisible(true);
@@ -737,6 +785,7 @@ const Chart = (props: ChartProps) => {
       startExport,
       resetExport,
       streamingThreshold,
+      saveTablePDF,
     ],
   );
 
@@ -750,6 +799,10 @@ const Chart = (props: ChartProps) => {
 
   const exportPivotCSV = useCallback(() => {
     exportTable('csv', false, true);
+  }, [exportTable]);
+
+  const exportTablePDF = useCallback(() => {
+    exportTable('pdf', false);
   }, [exportTable]);
 
   const exportXLSX = useCallback(() => {
@@ -840,6 +893,7 @@ const Chart = (props: ChartProps) => {
         exportCSV={exportCSV}
         exportPivotCSV={exportPivotCSV}
         exportXLSX={exportXLSX}
+        exportTablePDF={exportTablePDF}
         exportFullCSV={exportFullCSV}
         exportFullXLSX={exportFullXLSX}
         updateSliceName={(name: string) =>

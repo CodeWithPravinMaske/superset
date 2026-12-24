@@ -91,12 +91,10 @@ export const canDrawInPdf = ({ headers, rows, footerRows = [] }: PdfTable) =>
  * fit), the header repeats on every page, rows are striped and ruled, and the
  * table stops at PDF_MAX_PAGES pages. The result says how much was shown.
  */
-export default function buildTablePdf({
-  title,
-  headers,
-  rows,
-  footerRows = [],
-}: PdfTable): TablePdf {
+export default function buildTablePdf(
+  { title, headers, rows, footerRows = [] }: PdfTable,
+  maxPages = PDF_MAX_PAGES,
+): TablePdf {
   const doc = new jsPDF({
     orientation: headers.length > WIDE_TABLE_COLUMNS ? 'landscape' : 'portrait',
     unit: 'pt',
@@ -251,7 +249,7 @@ export default function buildTablePdf({
   let shownRows = 0;
   for (let index = 0; index < rows.length; index += 1) {
     const layout = layoutRow(rows[index], false);
-    const onLastPage = doc.getNumberOfPages() >= PDF_MAX_PAGES;
+    const onLastPage = doc.getNumberOfPages() >= maxPages;
     if (y + layout.height > bodyBottom - (onLastPage ? footerHeight : 0)) {
       if (onLastPage) break;
       startPage(false);
@@ -267,7 +265,7 @@ export default function buildTablePdf({
   if (footerLayouts.length > 0) {
     if (
       y + footerHeight > bodyBottom &&
-      doc.getNumberOfPages() < PDF_MAX_PAGES
+      doc.getNumberOfPages() < maxPages
     ) {
       startPage(false);
       y = topOfTable;

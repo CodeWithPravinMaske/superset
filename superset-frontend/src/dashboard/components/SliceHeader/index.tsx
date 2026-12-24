@@ -165,6 +165,7 @@ const SliceHeader = forwardRef<HTMLDivElement, SliceHeaderProps>(
       logEvent,
       exportCSV = () => ({}),
       exportXLSX = () => ({}),
+      exportTablePDF,
       editMode = false,
       annotationQuery = {},
       annotationError = {},
@@ -426,6 +427,7 @@ const SliceHeader = forwardRef<HTMLDivElement, SliceHeaderProps>(
                   exportPivotCSV={exportPivotCSV}
                   exportFullCSV={exportFullCSV}
                   exportXLSX={exportXLSX}
+                  exportTablePDF={exportTablePDF}
                   exportFullXLSX={exportFullXLSX}
                   supersetCanExplore={supersetCanExplore}
                   supersetCanShare={supersetCanShare}

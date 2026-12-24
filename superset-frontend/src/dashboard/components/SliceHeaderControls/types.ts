@@ -57,6 +57,7 @@ export interface SliceHeaderControlsProps {
   exportFullCSV?: (sliceId: number) => void;
   exportXLSX?: (sliceId: number) => void;
   exportFullXLSX?: (sliceId: number) => void;
+  exportTablePDF?: () => void;
   handleToggleFullSize: () => void;
 
   addDangerToast: (message: string) => void;

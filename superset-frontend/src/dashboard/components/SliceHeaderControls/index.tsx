@@ -159,6 +159,7 @@ export interface SliceHeaderControlsProps {
   exportPivotCSV?: (sliceId: number) => void;
   exportFullCSV?: (sliceId: number) => void;
   exportXLSX?: (sliceId: number) => void;
+  exportTablePDF?: () => void;
   exportFullXLSX?: (sliceId: number) => void;
   handleToggleFullSize: () => void;
   exportPivotExcel?: (tableSelector: string, sliceName: string) => void;
@@ -406,6 +407,19 @@ const SliceHeaderControls = (
         break;
       }
       case MenuKeys.DownloadAsPdf: {
+        // A server-paginated table has only one page on screen, so its PDF is
+        // built from all the rows of the query instead.
+        if (
+          props.exportTablePDF &&
+          props.formData.viz_type === 'table' &&
+          props.formData.server_pagination
+        ) {
+          props.exportTablePDF();
+          props.logEvent?.(LOG_ACTIONS_CHART_DOWNLOAD_AS_PDF, {
+            chartId: props.slice.slice_id,
+          });
+          break;
+        }
         const menu = document.querySelector(
           '.ant-dropdown:not(.ant-dropdown-hidden)',
         ) as HTMLElement | null;
