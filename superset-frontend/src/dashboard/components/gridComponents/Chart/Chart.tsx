@@ -75,8 +75,10 @@ import MissingChart from '../../MissingChart';
 
 import {
   addDangerToast,
+  addInfoToast,
   addSuccessToast,
   addWarningToast,
+  removeToast,
 } from '../../../../components/MessageToasts/actions';
 import {
   setFocusedFilterField,
@@ -194,6 +196,8 @@ const Chart = (props: ChartProps) => {
           addSuccessToast,
           addDangerToast,
           addWarningToast,
+          addInfoToast,
+          removeToast,
           toggleExpandSlice,
           changeFilter,
           setFocusedFilterField,
@@ -608,11 +612,33 @@ const Chart = (props: ChartProps) => {
     [dataMaskOwnState, chartState, formData, sliceVizType],
   );
 
+  const pdfProgressId = useRef<string>();
+  // one message at a time, kept up until replaced or cleared
+  const showPDFProgress = useCallback(
+    (message?: string) => {
+      if (pdfProgressId.current) {
+        boundActionCreators.removeToast(pdfProgressId.current);
+      }
+      pdfProgressId.current = message
+        ? boundActionCreators.addInfoToast(message, { duration: 0 }).payload.id
+        : undefined;
+    },
+    [boundActionCreators.addInfoToast, boundActionCreators.removeToast],
+  );
+
   const saveTablePDF = useCallback(
     async (blob: Blob) => {
       const title = sliceSliceName || 'table';
       const [result] = (JSON.parse(await blob.text()) as JsonObject)
         .result as TableQueryResult[];
+      showPDFProgress(
+        t(
+          'Step 2 of 2: creating the PDF of %s rows…',
+          result.data.length.toLocaleString(),
+        ),
+      );
+      // let the message paint before the PDF work takes over the page
+      await new Promise(resolve => setTimeout(resolve, 50));
       // the totals row is already formatted on screen
       const onScreen = document.querySelector(`.dashboard-chart-id-${props.id}`);
       const footerRows = onScreen
@@ -652,6 +678,7 @@ const Chart = (props: ChartProps) => {
       formData,
       datasource,
       boundActionCreators.addDangerToast,
+      showPDFProgress,
     ],
   );
 
@@ -809,9 +836,25 @@ const Chart = (props: ChartProps) => {
     exportTable('csv', false, true);
   }, [exportTable]);
 
-  const exportTablePDF = useCallback(() => {
-    exportTable('pdf', false);
-  }, [exportTable]);
+  const exportTablePDF = useCallback(async () => {
+    if (pdfProgressId.current) return; // already exporting
+    // a paginated table's second query is the count of all its rows
+    const total = (queriesResponse?.[1] as JsonObject)?.data?.[0]?.rowcount;
+    const limit = Number((formData as JsonObject).row_limit) || total;
+    showPDFProgress(
+      total
+        ? t(
+            'Step 1 of 2: fetching %s rows for the PDF…',
+            Math.min(total, limit).toLocaleString(),
+          )
+        : t('Step 1 of 2: fetching rows for the PDF…'),
+    );
+    try {
+      await exportTable('pdf', false);
+    } finally {
+      showPDFProgress();
+    }
+  }, [exportTable, showPDFProgress, queriesResponse, formData]);
 
   const exportXLSX = useCallback(() => {
     exportTable('xlsx', false);
