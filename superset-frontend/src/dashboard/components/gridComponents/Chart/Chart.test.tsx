@@ -1698,3 +1698,65 @@ test('builds a paginated table PDF from all the rows of its query and warns when
   build.mockRestore();
   addWarningToast.mockRestore();
 });
+
+test.each([
+  [{ rowcount: 10, total_rowcount: 40 }, 'the first 10 of 40 rows'],
+  [{ rowcount: 10 }, 'only the first 10 rows'],
+  [{ rowcount: 8, total_rowcount: 8 }, null],
+])(
+  'warns when a CSV download is cut at the row limit: %o',
+  async (count, text) => {
+    // earlier tests in this file leave the action binding mocked
+    jest.spyOn(redux, 'bindActionCreators').mockRestore();
+    const exportChart = jest
+      .spyOn(exploreUtils, 'exportChart')
+      .mockImplementation((() => {}) as any);
+    const addWarningToast = jest.spyOn(toasts, 'addWarningToast');
+    const formData = {
+      ...chartQueries[queryId].form_data,
+      viz_type: VizType.Table,
+      server_pagination: true,
+      row_limit: 10,
+    };
+    const { findByText, getByRole } = setup(
+      {},
+      {
+        charts: {
+          [queryId]: {
+            ...chartQueries[queryId],
+            form_data: formData,
+            queriesResponse: [{ data: [] }, { data: [count] }],
+          },
+        },
+        sliceEntities: {
+          ...sliceEntities,
+          slices: {
+            [queryId]: {
+              ...sliceEntities.slices[queryId],
+              viz_type: VizType.Table,
+              form_data: formData,
+            },
+          },
+        },
+        dashboardInfo: {
+          ...defaultState.dashboardInfo,
+          superset_can_download: true,
+        },
+      },
+    );
+    fireEvent.click(getByRole('button', { name: 'More Options' }));
+    fireEvent.mouseOver(getByRole('menuitem', { name: 'Download right' }));
+    fireEvent.click(await findByText('Export to .CSV', {}, { timeout: 5000 }));
+    await waitFor(() => expect(exportChart).toHaveBeenCalled());
+    if (text) {
+      expect(addWarningToast).toHaveBeenCalledWith(
+        expect.stringContaining(text),
+        expect.anything(),
+      );
+    } else {
+      expect(addWarningToast).not.toHaveBeenCalled();
+    }
+    exportChart.mockRestore();
+    addWarningToast.mockRestore();
+  },
+);

@@ -774,6 +774,33 @@ const Chart = (props: ChartProps) => {
           | undefined;
       }
 
+      // the CSV stops at the chart's row limit, and the file does not say so
+      const rowLimit = Number((exportFormData as JsonObject)?.row_limit);
+      if (format === 'csv' && isTableViz && !isPivot && rowLimit) {
+        const counted = (queriesResponse?.[1] as JsonObject)?.data?.[0];
+        // only charts showing total rows know how many there are past the limit
+        const total: number | undefined = counted?.total_rowcount;
+        const loaded: number =
+          counted?.rowcount ??
+          (queriesResponse?.[0] as JsonObject)?.rowcount ??
+          0;
+        if (total === undefined ? loaded >= rowLimit : total > rowLimit) {
+          boundActionCreators.addWarningToast(
+            total === undefined
+              ? t(
+                  'CSV limit reached: it has only the first %s rows. Narrow the filters to get the rest.',
+                  rowLimit.toLocaleString(),
+                )
+              : t(
+                  'CSV limit reached: it has the first %s of %s rows. Narrow the filters to get the rest.',
+                  rowLimit.toLocaleString(),
+                  total.toLocaleString(),
+                ),
+            { duration: 15000 },
+          );
+        }
+      }
+
       // Handle streaming CSV exports based on row threshold
       const shouldUseStreaming =
         format === 'csv' &&
@@ -867,6 +894,7 @@ const Chart = (props: ChartProps) => {
       props.id,
       boundActionCreators.logEvent,
       boundActionCreators.addDangerToast,
+      boundActionCreators.addWarningToast,
       queriesResponse,
       startExport,
       resetExport,
