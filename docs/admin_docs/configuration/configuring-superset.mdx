@@ -243,6 +243,18 @@ CSV options. These settings also do not convert numeric XLSX cells into
 localized text; spreadsheet applications render numeric cells according to
 the workbook and application settings.
 
+## PDF export of server-paginated tables
+
+On a dashboard, **Export as PDF** of a Table chart with server pagination queries the rows and draws them, instead of printing the page on screen. The chart's row limit always applies to that query. Three settings decide how much of the result the PDF keeps:
+
+| Setting | Default |
+| --- | --- |
+| `TABLE_PDF_EXPORT_MAX_ROWS` | `10000` |
+| `TABLE_PDF_EXPORT_MAX_PAGES` | `500` |
+| `TABLE_PDF_EXPORT_MAX_MB` | `25` |
+
+The most generous one wins: the PDF holds this many rows, pages or megabytes, whichever keeps the most rows. To shorten PDFs, lower all three. The limits apply after the rows are fetched, so use the chart's row limit to bound the query. A PDF that was cut says so, both on screen and on its pages.
+
 ## Serving translated language packs
 
 Non-English page loads need the frontend translation catalog (the "language
