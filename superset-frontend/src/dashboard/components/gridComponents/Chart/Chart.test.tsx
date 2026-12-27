@@ -186,6 +186,7 @@ beforeAll(() => {
     changeFilter,
     addSuccessToast,
     addDangerToast,
+    addWarningToast: jest.fn(),
     toggleExpandSlice,
     setFocusedFilterField,
     unsetFocusedFilterField,
