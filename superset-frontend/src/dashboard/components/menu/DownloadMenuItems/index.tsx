@@ -345,6 +345,7 @@ export const useDownloadMenuItems = (
     setExportingXlsx(mode);
     const progressToast = addInfoToast(t('Preparing dashboard Excel export…'), {
       duration: -1,
+      loading: true,
     });
     try {
       const response = await SupersetClient.post({

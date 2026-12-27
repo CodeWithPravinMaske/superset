@@ -633,7 +633,10 @@ const Chart = (props: ChartProps) => {
         boundActionCreators.removeToast(pdfProgressId.current);
       }
       pdfProgressId.current = message
-        ? boundActionCreators.addInfoToast(message, { duration: 0 }).payload.id
+        ? boundActionCreators.addInfoToast(message, {
+            duration: 0,
+            loading: true,
+          }).payload.id
         : undefined;
     },
     [boundActionCreators.addInfoToast, boundActionCreators.removeToast],
@@ -777,6 +780,7 @@ const Chart = (props: ChartProps) => {
       // a CSV or Excel file stops at the chart's row limit without saying so
       const fileKind =
         (format === 'csv' && 'CSV') || (format === 'xlsx' && 'Excel');
+      let limitWarning: string | undefined;
       const rowLimit = Number((exportFormData as JsonObject)?.row_limit);
       if (fileKind && isTableViz && !isPivot && rowLimit) {
         const counted = (queriesResponse?.[1] as JsonObject)?.data?.[0];
@@ -787,7 +791,7 @@ const Chart = (props: ChartProps) => {
           (queriesResponse?.[0] as JsonObject)?.rowcount ??
           0;
         if (total === undefined ? loaded >= rowLimit : total > rowLimit) {
-          boundActionCreators.addWarningToast(
+          limitWarning =
             total === undefined
               ? t(
                   '%s limit reached: it has only the first %s rows. Narrow the filters to get the rest.',
@@ -799,9 +803,7 @@ const Chart = (props: ChartProps) => {
                   fileKind,
                   rowLimit.toLocaleString(),
                   total.toLocaleString(),
-                ),
-            { duration: 15000 },
-          );
+                );
         }
       }
 
@@ -842,13 +844,29 @@ const Chart = (props: ChartProps) => {
           }
         : baseOwnState;
 
-      const progressId =
-        fileKind && !shouldUseStreaming
-          ? boundActionCreators.addInfoToast(
-              t('Fetching rows and creating the %s file…', fileKind),
-              { duration: 0 },
-            ).payload.id
-          : undefined;
+      // one spinner message at a time: fetching, then downloading
+      let progressId: string | undefined;
+      const showProgress = (message: string) => {
+        if (progressId) boundActionCreators.removeToast(progressId);
+        progressId = boundActionCreators.addInfoToast(message, {
+          duration: 0,
+          loading: true,
+        }).payload.id;
+      };
+      if (fileKind && !shouldUseStreaming) {
+        showProgress(
+          actualRowCount
+            ? t(
+                'Fetching %s rows for the %s file…',
+                Math.min(
+                  actualRowCount,
+                  rowLimit || actualRowCount,
+                ).toLocaleString(),
+                fileKind,
+              )
+            : t('Fetching rows for the %s file…', fileKind),
+        );
+      }
 
       try {
         const isTablePDF = format === 'pdf';
@@ -860,6 +878,9 @@ const Chart = (props: ChartProps) => {
           resultFormat: isTablePDF ? 'json' : format,
           ownState: exportOwnState,
           onResponseBlob: isTablePDF ? saveTablePDF : undefined,
+          onDownloadStart: fileKind
+            ? () => showProgress(t('Downloading the %s file…', fileKind))
+            : undefined,
           onStartStreamingExport: shouldUseStreaming
             ? (exportParams: JsonObject) => {
                 setIsStreamingModalVisible(true);
@@ -871,6 +892,11 @@ const Chart = (props: ChartProps) => {
               }
             : null,
         });
+        if (limitWarning) {
+          boundActionCreators.addWarningToast(limitWarning, {
+            duration: 15000,
+          });
+        }
       } catch (error) {
         const exportError = error as Error & {
           status?: number;
