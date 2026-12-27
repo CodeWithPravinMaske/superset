@@ -18,7 +18,7 @@
  */
 import { act, fireEvent, render, waitFor } from 'spec/helpers/testing-library';
 import Toast from 'src/components/MessageToasts/Toast';
-import { ToastMeta } from 'src/components/MessageToasts/types';
+import { ToastMeta, ToastType } from 'src/components/MessageToasts/types';
 import mockMessageToasts from './mockMessageToasts';
 
 const props = {
