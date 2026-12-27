@@ -187,6 +187,8 @@ beforeAll(() => {
     addSuccessToast,
     addDangerToast,
     addWarningToast: jest.fn(),
+    addInfoToast: jest.fn(() => ({ payload: { id: 'progress' } })),
+    removeToast: jest.fn(),
     toggleExpandSlice,
     setFocusedFilterField,
     unsetFocusedFilterField,

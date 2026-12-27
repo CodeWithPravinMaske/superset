@@ -774,9 +774,11 @@ const Chart = (props: ChartProps) => {
           | undefined;
       }
 
-      // the CSV stops at the chart's row limit, and the file does not say so
+      // a CSV or Excel file stops at the chart's row limit without saying so
+      const fileKind =
+        (format === 'csv' && 'CSV') || (format === 'xlsx' && 'Excel');
       const rowLimit = Number((exportFormData as JsonObject)?.row_limit);
-      if (format === 'csv' && isTableViz && !isPivot && rowLimit) {
+      if (fileKind && isTableViz && !isPivot && rowLimit) {
         const counted = (queriesResponse?.[1] as JsonObject)?.data?.[0];
         // only charts showing total rows know how many there are past the limit
         const total: number | undefined = counted?.total_rowcount;
@@ -788,11 +790,13 @@ const Chart = (props: ChartProps) => {
           boundActionCreators.addWarningToast(
             total === undefined
               ? t(
-                  'CSV limit reached: it has only the first %s rows. Narrow the filters to get the rest.',
+                  '%s limit reached: it has only the first %s rows. Narrow the filters to get the rest.',
+                  fileKind,
                   rowLimit.toLocaleString(),
                 )
               : t(
-                  'CSV limit reached: it has the first %s of %s rows. Narrow the filters to get the rest.',
+                  '%s limit reached: it has the first %s of %s rows. Narrow the filters to get the rest.',
+                  fileKind,
                   rowLimit.toLocaleString(),
                   total.toLocaleString(),
                 ),
@@ -838,6 +842,14 @@ const Chart = (props: ChartProps) => {
           }
         : baseOwnState;
 
+      const progressId =
+        fileKind && !shouldUseStreaming
+          ? boundActionCreators.addInfoToast(
+              t('Fetching rows and creating the %s file…', fileKind),
+              { duration: 0 },
+            ).payload.id
+          : undefined;
+
       try {
         const isTablePDF = format === 'pdf';
         await exportChart({
@@ -881,6 +893,8 @@ const Chart = (props: ChartProps) => {
             );
           boundActionCreators.addDangerToast(errorMessage);
         }
+      } finally {
+        if (progressId) boundActionCreators.removeToast(progressId);
       }
     },
     [
@@ -895,6 +909,8 @@ const Chart = (props: ChartProps) => {
       boundActionCreators.logEvent,
       boundActionCreators.addDangerToast,
       boundActionCreators.addWarningToast,
+      boundActionCreators.addInfoToast,
+      boundActionCreators.removeToast,
       queriesResponse,
       startExport,
       resetExport,
