@@ -35,7 +35,8 @@ import { styled } from '@apache-superset/core/theme';
 import { t } from '@apache-superset/core/translation';
 import { debounce, kebabCase } from 'lodash-es';
 import { bindActionCreators } from 'redux';
-import { shallowEqual, useDispatch, useSelector } from 'react-redux';
+import { shallowEqual, useDispatch, useSelector, useStore } from 'react-redux';
+import getAppliedFilterSummary from 'src/dashboard/util/getAppliedFilterSummary';
 import { selectChartDatasources } from 'src/dashboard/util/charts/getIgnoredDashboardFilterIds';
 import applyChartFilterOverrides from 'src/dashboard/util/applyChartFilterOverrides';
 
@@ -210,6 +211,7 @@ const Chart = (props: ChartProps) => {
     [dispatch],
   );
 
+  const store = useStore<RootState>();
   const chart = useSelector((state: RootState) => state.charts[props.id]);
   const sourceDatasources = useAppSelector(
     selectChartDatasources,
@@ -653,7 +655,7 @@ const Chart = (props: ChartProps) => {
   const pdfRowLimit = Number((formData as JsonObject).row_limit) || pdfMaxRows;
 
   const saveTablePDF = useCallback(
-    async (blob: Blob) => {
+    async (blob: Blob, includeFilters: boolean) => {
       const title = sliceSliceName || 'table';
       // json-bigint keeps the digits of integers too large for a JS number
       const { json } = await parseResponse(
@@ -691,8 +693,13 @@ const Chart = (props: ChartProps) => {
       const totalRows: number =
         (queriesResponse?.[1] as JsonObject)?.data?.[0]?.rowcount ??
         result.data.length;
+      const subtitles = includeFilters
+        ? getAppliedFilterSummary(store.getState(), props.id).map(
+            ([name, value]) => `${name}: ${value}`,
+          )
+        : [];
       const { doc, shownRows, shownColumns } = buildTablePdfWithin(
-        table,
+        { ...table, subtitles },
         {
           maxRows: pdfMaxRows,
           maxPages: pdfMaxPages,
@@ -735,11 +742,18 @@ const Chart = (props: ChartProps) => {
       pdfMaxMb,
       queriesResponse,
       boundActionCreators.addWarningToast,
+      store,
+      props.id,
     ],
   );
 
   const exportTable = useCallback(
-    async (format: string, isFullCSV: boolean, isPivot = false) => {
+    async (
+      format: string,
+      isFullCSV: boolean,
+      isPivot = false,
+      includeFilters = true,
+    ) => {
       // the download menu already logs a PDF export
       if (format !== 'pdf') {
         const logAction =
@@ -757,6 +771,15 @@ const Chart = (props: ChartProps) => {
         : formData;
       if (format === 'pdf') {
         exportFormData = { ...formData, row_limit: pdfRowLimit };
+      }
+      if (format === 'xlsx' && includeFilters) {
+        exportFormData = {
+          ...exportFormData,
+          applied_filter_summary: getAppliedFilterSummary(
+            store.getState(),
+            props.id,
+          ),
+        };
       }
       const resultType = isPivot ? 'post_processed' : 'full';
 
@@ -885,7 +908,9 @@ const Chart = (props: ChartProps) => {
           resultType: isTablePDF ? 'results' : resultType,
           resultFormat: isTablePDF ? 'json' : format,
           ownState: exportOwnState,
-          onResponseBlob: isTablePDF ? saveTablePDF : undefined,
+          onResponseBlob: isTablePDF
+            ? (blob: Blob) => saveTablePDF(blob, includeFilters)
+            : undefined,
           onDownloadStart: fileKind
             ? () => showProgress(t('Downloading the %s file…', fileKind))
             : undefined,
@@ -951,6 +976,7 @@ const Chart = (props: ChartProps) => {
       streamingThreshold,
       saveTablePDF,
       pdfRowLimit,
+      store,
     ],
   );
 
@@ -966,7 +992,7 @@ const Chart = (props: ChartProps) => {
     exportTable('csv', false, true);
   }, [exportTable]);
 
-  const exportTablePDF = useCallback(async () => {
+  const exportTablePDF = useCallback(async (includeFilters = true) => {
     if (pdfProgressId.current) return; // already exporting
     // a paginated table's second query is the count of all its rows
     const total = (queriesResponse?.[1] as JsonObject)?.data?.[0]?.rowcount;
@@ -979,19 +1005,25 @@ const Chart = (props: ChartProps) => {
         : t('Fetching rows for the PDF…'),
     );
     try {
-      await exportTable('pdf', false);
+      await exportTable('pdf', false, false, includeFilters);
     } finally {
       showPDFProgress();
     }
   }, [exportTable, showPDFProgress, queriesResponse, pdfRowLimit]);
 
-  const exportXLSX = useCallback(() => {
-    exportTable('xlsx', false);
-  }, [exportTable]);
+  const exportXLSX = useCallback(
+    (_sliceId?: number, includeFilters?: boolean) => {
+      exportTable('xlsx', false, false, includeFilters);
+    },
+    [exportTable],
+  );
 
-  const exportFullXLSX = useCallback(() => {
-    exportTable('xlsx', true);
-  }, [exportTable]);
+  const exportFullXLSX = useCallback(
+    (_sliceId?: number, includeFilters?: boolean) => {
+      exportTable('xlsx', true, false, includeFilters);
+    },
+    [exportTable],
+  );
 
   const forceRefresh = useCallback(() => {
     boundActionCreators.logEvent(LOG_ACTIONS_FORCE_REFRESH_CHART, {

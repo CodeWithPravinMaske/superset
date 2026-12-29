@@ -496,3 +496,21 @@ def test_apply_column_types_object_big_integers_exact(
     sheet = load_workbook(io.BytesIO(df_to_excel(df, index=False))).active
 
     assert [row[0].value for row in sheet.iter_rows(min_row=2)] == expected
+
+
+def test_df_to_excel_lists_applied_filters_on_a_second_sheet() -> None:
+    workbook = load_workbook(
+        io.BytesIO(
+            df_to_excel(
+                pd.DataFrame({"a": [1]}),
+                index=False,
+                applied_filters=[["Provider", "=1+1"]],
+            )
+        )
+    )
+
+    assert workbook.sheetnames == ["Sheet1", "Applied filters"]
+    assert list(workbook["Applied filters"].values) == [
+        ("Filter", "Value"),
+        ("Provider", "'=1+1"),
+    ]

@@ -316,6 +316,7 @@ export async function renderElementToPdf(
  *   unbound creator would only build a Redux action object and never render a toast.
  * @param addInfoToast same contract as `addWarningToast`; announces a multi-batch
  *   export while charts are being forced into view.
+ * @param subtitles lines printed under the title of a table chart's PDF.
  * @returns event handler
  */
 export default function downloadAsPdf(
@@ -324,6 +325,7 @@ export default function downloadAsPdf(
   isExactSelector = false,
   addWarningToast?: (message: string) => void,
   addInfoToast?: (message: string) => void,
+  subtitles?: string[],
 ) {
   return async (event: SyntheticEvent) => {
     const elementToPrint = isExactSelector
@@ -354,11 +356,10 @@ export default function downloadAsPdf(
       elementToPrint as HTMLElement,
       description,
     );
-    if (tableExport && canDrawInPdf(tableExport.table)) {
+    const table = tableExport && { ...tableExport.table, subtitles };
+    if (tableExport && table && canDrawInPdf(table)) {
       try {
-        const { doc, shownRows, shownColumns } = buildTablePdf(
-          tableExport.table,
-        );
+        const { doc, shownRows, shownColumns } = buildTablePdf(table);
         doc.save(filename);
         const warning = truncationWarning(
           shownRows < tableExport.totalRows

@@ -328,7 +328,7 @@ test('Should "export to Excel"', async () => {
   await userEvent.hover(screen.getByText('Download'));
   await userEvent.click(await screen.findByText('Export to Excel'));
   expect(props.exportXLSX).toHaveBeenCalledTimes(1);
-  expect(props.exportXLSX).toHaveBeenCalledWith(371);
+  expect(props.exportXLSX).toHaveBeenCalledWith(371, true);
 });
 
 test('Export full CSV is under featureflag', async () => {
@@ -389,7 +389,10 @@ test.each([
   await openMenu();
   await userEvent.hover(screen.getByText('Download'));
   await userEvent.click(await screen.findByText(label));
-  expect(props[exportHook]).toHaveBeenCalledWith(371);
+  expect(props[exportHook]).toHaveBeenCalledWith(
+    371,
+    ...(exportHook.endsWith('XLSX') ? [true] : []),
+  );
 });
 
 test('Should not show export full CSV if report is not table', async () => {
@@ -426,7 +429,7 @@ test('Should "export full Excel"', async () => {
   await userEvent.hover(screen.getByText('Download'));
   await userEvent.click(await screen.findByText('Export to full Excel'));
   expect(props.exportFullXLSX).toHaveBeenCalledTimes(1);
-  expect(props.exportFullXLSX).toHaveBeenCalledWith(371);
+  expect(props.exportFullXLSX).toHaveBeenCalledWith(371, true);
 });
 
 test('Should "export full Excel" for ag-grid table', async () => {
@@ -440,7 +443,7 @@ test('Should "export full Excel" for ag-grid table', async () => {
   await userEvent.hover(screen.getByText('Download'));
   await userEvent.click(await screen.findByText('Export to full Excel'));
   expect(props.exportFullXLSX).toHaveBeenCalledTimes(1);
-  expect(props.exportFullXLSX).toHaveBeenCalledWith(371);
+  expect(props.exportFullXLSX).toHaveBeenCalledWith(371, true);
 });
 
 test('Should not show export full Excel if report is not table', async () => {
@@ -1091,6 +1094,8 @@ test('Clicking "Export as PDF" calls downloadAsPdf and logEvent', async () => {
     props.slice.slice_name,
     true,
     props.addWarningToast,
+    undefined,
+    [],
   );
   expect(props.logEvent).toHaveBeenCalledWith(
     expect.anything(),

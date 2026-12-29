@@ -1152,7 +1152,12 @@ class QueryContextProcessor:
             elif self._query_context.result_format == ChartDataResultFormat.XLSX:
                 excel.apply_column_types(df, coltypes)
                 result = excel.df_to_excel(
-                    df, index=include_index, **current_app.config["EXCEL_EXPORT"]
+                    df,
+                    index=include_index,
+                    applied_filters=excel.applied_filter_pairs(
+                        self._query_context.form_data
+                    ),
+                    **current_app.config["EXCEL_EXPORT"],
                 )
             return result or ""
 

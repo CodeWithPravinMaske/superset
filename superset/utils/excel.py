@@ -15,6 +15,7 @@
 # specific language governing permissions and limitations
 # under the License.
 import io
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any, Optional
 
@@ -208,8 +209,27 @@ def quote_formulas(df: pd.DataFrame) -> pd.DataFrame:
     return df.rename_axis(index=_quote_formula, columns=_quote_formula)
 
 
+def applied_filter_pairs(form_data: Any) -> list[list[str]]:
+    """The client-supplied filter summary, keeping only well-formed pairs."""
+    summary = (
+        form_data.get("applied_filter_summary") if isinstance(form_data, dict) else None
+    )
+    if not isinstance(summary, list):
+        return []
+    return [
+        [str(name), str(value)]
+        for name, value in (
+            pair for pair in summary if isinstance(pair, list) and len(pair) == 2
+        )
+    ]
+
+
 def df_to_excel(
-    df: pd.DataFrame, number_format: Optional[str] = None, **kwargs: Any
+    df: pd.DataFrame,
+    number_format: Optional[str] = None,
+    *,
+    applied_filters: Optional[Sequence[Sequence[Any]]] = None,
+    **kwargs: Any,
 ) -> Any:
     """
     Serialize a DataFrame to an xlsx workbook.
@@ -246,6 +266,12 @@ def df_to_excel(
                 None,
                 writer.book.add_format({"num_format": number_format}),
             )
+
+        if applied_filters:
+            # Added last: the formats above target the first sheet.
+            quote_formulas(
+                pd.DataFrame(applied_filters, columns=["Filter", "Value"], dtype=str)
+            ).to_excel(writer, sheet_name="Applied filters", index=False)
 
         # Reset workbook document properties so the exported file does not
         # carry identifying details (authoring info, generation timestamps).

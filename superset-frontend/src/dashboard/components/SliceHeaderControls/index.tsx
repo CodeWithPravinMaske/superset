@@ -44,7 +44,8 @@ import {
 } from '@superset-ui/core';
 import { logging } from '@apache-superset/core/utils';
 import { css, useTheme, styled } from '@apache-superset/core/theme';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector, useStore } from 'react-redux';
+import getAppliedFilterSummary from 'src/dashboard/util/getAppliedFilterSummary';
 import {
   addInfoToast,
   removeToast,
@@ -55,6 +56,7 @@ import {
   Tooltip,
   Button,
   ModalTrigger,
+  Checkbox,
 } from '@superset-ui/core/components';
 import { useShareMenuItems } from 'src/dashboard/components/menu/ShareMenuItems';
 import downloadAsImage from 'src/utils/downloadAsImage';
@@ -96,6 +98,26 @@ const RefreshTooltip = styled.div`
 
 const getScreenshotNodeSelector = (chartId: string | number) =>
   `.dashboard-chart-id-${chartId}`;
+
+const IncludeFiltersCheckbox = ({
+  onChange,
+}: {
+  onChange: (checked: boolean) => void;
+}) => {
+  const [checked, setChecked] = useState(true);
+  return (
+    <Checkbox
+      checked={checked}
+      onChange={e => {
+        setChecked(e.target.checked);
+        onChange(e.target.checked);
+      }}
+      onClick={e => e.stopPropagation()}
+    >
+      {t('Include applied filters (PDF, Excel)')}
+    </Checkbox>
+  );
+};
 
 // A bare button around the exit icon, so it keeps the icon's footprint and
 // inherited color while staying focusable and keyboard-operable.
@@ -162,9 +184,9 @@ export interface SliceHeaderControlsProps {
   exportCSV?: (sliceId: number) => void;
   exportPivotCSV?: (sliceId: number) => void;
   exportFullCSV?: (sliceId: number) => void;
-  exportXLSX?: (sliceId: number) => void;
-  exportTablePDF?: () => void;
-  exportFullXLSX?: (sliceId: number) => void;
+  exportXLSX?: (sliceId: number, includeFilters?: boolean) => void;
+  exportTablePDF?: (includeFilters?: boolean) => void;
+  exportFullXLSX?: (sliceId: number, includeFilters?: boolean) => void;
   handleToggleFullSize: () => void;
   exportPivotExcel?: (tableSelector: string, sliceName: string) => void;
 
@@ -202,6 +224,8 @@ const SliceHeaderControls = (
   props: SliceHeaderControlsPropsWithRouter | SliceHeaderControlsProps,
 ) => {
   const [drillModalIsOpen, setDrillModalIsOpen] = useState(false);
+  const includeFiltersRef = useRef(true);
+  const store = useStore<RootState>();
   // setting openKeys undefined falls back to uncontrolled behaviour
   const [isDropdownVisible, setIsDropdownVisible] = useState(false);
   const [openScopingModal, scopingModal] = useCrossFiltersScopingModal(
@@ -351,11 +375,11 @@ const SliceHeaderControls = (
         break;
       case MenuKeys.ExportFullXlsx:
         // eslint-disable-next-line no-unused-expressions
-        props.exportFullXLSX?.(props.slice.slice_id);
+        props.exportFullXLSX?.(props.slice.slice_id, includeFiltersRef.current);
         break;
       case MenuKeys.ExportXlsx:
         // eslint-disable-next-line no-unused-expressions
-        props.exportXLSX?.(props.slice.slice_id);
+        props.exportXLSX?.(props.slice.slice_id, includeFiltersRef.current);
         break;
       case MenuKeys.DownloadAsImage: {
         // Hide the dropdown menu so it is not captured in the screenshot
@@ -427,7 +451,7 @@ const SliceHeaderControls = (
           props.formData.viz_type === 'table' &&
           props.formData.server_pagination
         ) {
-          props.exportTablePDF();
+          props.exportTablePDF(includeFiltersRef.current);
           props.logEvent?.(LOG_ACTIONS_CHART_DOWNLOAD_AS_PDF, {
             chartId: props.slice.slice_id,
           });
@@ -446,6 +470,13 @@ const SliceHeaderControls = (
             props.slice.slice_name,
             true,
             props.addWarningToast,
+            undefined,
+            includeFiltersRef.current
+              ? getAppliedFilterSummary(
+                  store.getState(),
+                  props.slice.slice_id,
+                ).map(([name, value]) => `${name}: ${value}`)
+              : [],
           )(domEvent),
         ).finally(() => {
           if (menu) {
@@ -760,6 +791,16 @@ const SliceHeaderControls = (
       key: MenuKeys.Download,
       label: t('Download'),
       children: [
+        {
+          key: 'download_include_filters',
+          label: (
+            <IncludeFiltersCheckbox
+              onChange={checked => {
+                includeFiltersRef.current = checked;
+              }}
+            />
+          ),
+        },
         ...(isImageOnlyExport
           ? []
           : [
