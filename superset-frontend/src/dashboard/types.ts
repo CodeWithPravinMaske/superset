@@ -28,6 +28,7 @@ import {
   NativeFiltersState,
   NativeFilterTarget,
   ColumnOption,
+  DataMask,
 } from '@superset-ui/core';
 import { GenericDataType } from '@apache-superset/core/common';
 import { Dataset } from '@superset-ui/chart-controls';
@@ -146,6 +147,7 @@ export type DashboardState = {
     dashboardId: number;
     data: JsonObject;
   };
+  chartFilterOverrides?: Record<number, Record<string, DataMask>>;
   chartStates?: Record<string, JsonObject>;
   autoRefreshStatus?: AutoRefreshStatus;
   autoRefreshPaused?: boolean;

@@ -27,7 +27,9 @@ import {
 } from 'react';
 import { t } from '@apache-superset/core/translation';
 import {
+  FeatureFlag,
   getExtensionsRegistry,
+  isFeatureEnabled,
   handleKeyboardActivation,
   JsonObject,
   QueryData,
@@ -61,6 +63,7 @@ import { DashboardPageIdContext } from 'src/dashboard/containers/DashboardPage';
 import RowCountLabel from 'src/components/RowCountLabel';
 import { Link } from 'react-router-dom';
 import SliceInfo from './SliceInfo';
+import ChartFilters from '../ChartFilters';
 
 const extensionsRegistry = getExtensionsRegistry();
 
@@ -394,6 +397,10 @@ const SliceHeader = forwardRef<HTMLDivElement, SliceHeaderProps>(
               {!uiConfig.hideChartControls && (
                 <MemoizedFiltersBadge chartId={slice.slice_id} />
               )}
+
+              {isFeatureEnabled(FeatureFlag.DashboardChartFilters) &&
+                !uiConfig.hideChartControls &&
+                !editMode && <ChartFilters chartId={slice.slice_id} />}
 
               {showRowLimitWarning && (
                 <RowCountLabel

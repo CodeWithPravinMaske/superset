@@ -31,6 +31,7 @@ import {
   promiseTimeout,
   JsonObject,
   DatasourceType,
+  DataMask,
 } from '@superset-ui/core';
 import {
   addChart,
@@ -1244,6 +1245,22 @@ export function updateChartState(
     vizType,
     chartState,
     lastModified: Date.now(),
+  };
+}
+
+export const SET_CHART_FILTER_OVERRIDE = 'SET_CHART_FILTER_OVERRIDE';
+
+/** Set (or, without a data mask, reset) one chart's own value for a filter. */
+export function setChartFilterOverride(
+  chartId: number,
+  filterId: string,
+  dataMask?: DataMask,
+) {
+  return {
+    type: SET_CHART_FILTER_OVERRIDE as typeof SET_CHART_FILTER_OVERRIDE,
+    chartId,
+    filterId,
+    dataMask,
   };
 }
 

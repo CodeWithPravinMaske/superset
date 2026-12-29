@@ -50,6 +50,7 @@ import {
   UrlFilterIndicator,
 } from './UrlFilters/urlFilterUtils';
 import UrlFilterTag from './UrlFilters/UrlFilterTag';
+import ChartFiltersNotice from '../../ChartFilters/Notice';
 
 const HorizontalBar = styled.div`
   ${({ theme }) => `
@@ -237,6 +238,7 @@ const HorizontalFilterBar: FC<HorizontalBarProps> = ({
                 />
               </>
             )}
+            <ChartFiltersNotice />
             {actions}
           </>
         )}

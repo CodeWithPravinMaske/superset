@@ -37,6 +37,7 @@ import { debounce, kebabCase } from 'lodash-es';
 import { bindActionCreators } from 'redux';
 import { shallowEqual, useDispatch, useSelector } from 'react-redux';
 import { selectChartDatasources } from 'src/dashboard/util/charts/getIgnoredDashboardFilterIds';
+import applyChartFilterOverrides from 'src/dashboard/util/applyChartFilterOverrides';
 
 import { exportChart } from 'src/explore/exploreUtils';
 import ChartContainer from 'src/components/Chart/ChartContainer';
@@ -493,6 +494,13 @@ const Chart = (props: ChartProps) => {
   );
   const dataMask = useSelector((state: RootState) => state.dataMask);
   const dataMaskOwnState = dataMask[props.id]?.ownState;
+  const filterOverrides = useSelector(
+    (state: RootState) => state.dashboardState.chartFilterOverrides?.[props.id],
+  );
+  const chartDataMask = useMemo(
+    () => applyChartFilterOverrides(dataMask, filterOverrides),
+    [dataMask, filterOverrides],
+  );
   const chartState = useSelector(
     (state: RootState) => state.dashboardState.chartStates?.[props.id],
   );
@@ -522,7 +530,7 @@ const Chart = (props: ChartProps) => {
       sliceId: props.id,
       nativeFilters,
       allSliceIds,
-      dataMask,
+      dataMask: chartDataMask,
       extraControls: (props.extraControls || {}) as Record<
         string,
         string | boolean | null
@@ -573,7 +581,7 @@ const Chart = (props: ChartProps) => {
     colorNamespace,
     nativeFilters,
     allSliceIds,
-    dataMask,
+    chartDataMask,
     labelsColor,
     labelsColorMap,
     sharedLabelsColors,
