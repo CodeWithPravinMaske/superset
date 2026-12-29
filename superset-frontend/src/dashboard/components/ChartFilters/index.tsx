@@ -72,9 +72,10 @@ function GlobalValue({ filter, mask }: { filter: Filter; mask?: DataMask }) {
   }, [timeRange]);
   const text =
     label ?? dates ?? (Array.isArray(value) ? value.join(', ') : value);
+  const noFilter = t('No filter');
   return (
     <Typography.Text type="secondary" ellipsis={{ tooltip: text }}>
-      {t('Applied globally: %s', text || t('No filter'))}
+      {t('Applied globally: %s', text || noFilter)}
     </Typography.Text>
   );
 }
