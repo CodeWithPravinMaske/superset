@@ -397,7 +397,21 @@ def test_get_data_xlsx(
     result = processor.get_data(df, coltypes)
     assert result == b"binary data"
     mock_apply_column_types.assert_called_once_with(df, coltypes)
-    mock_df_to_excel.assert_called_once_with(df, index=False)
+    mock_df_to_excel.assert_called_once_with(df, index=False, applied_filters=[])
+
+
+@patch("superset.common.query_context_processor.csv.df_to_escaped_csv")
+def test_get_data_leaves_hidden_columns_out_of_a_download(
+    mock_df_to_escaped_csv, processor, mock_query_context
+):
+    df = pd.DataFrame({"col1": [1], "url": ["/x"]})
+    mock_query_context.result_format = ChartDataResultFormat.CSV
+    mock_query_context.form_data = {"export_hidden_columns": ["url"]}
+    mock_df_to_escaped_csv.return_value = "col1\n1\n"
+
+    processor.get_data(df, [GenericDataType.NUMERIC, GenericDataType.STRING])
+
+    assert list(mock_df_to_escaped_csv.call_args.args[0].columns) == ["Column 1"]
 
 
 def test_get_data_json(processor, mock_query_context):
@@ -522,7 +536,7 @@ def test_get_data_empty_dataframe_xlsx(
     result = processor.get_data(df, coltypes)
     assert result == b"binary data empty"
     mock_apply_column_types.assert_called_once_with(df, coltypes)
-    mock_df_to_excel.assert_called_once_with(df, index=False)
+    mock_df_to_excel.assert_called_once_with(df, index=False, applied_filters=[])
 
 
 def test_get_data_nan_values_json(processor, mock_query_context):
